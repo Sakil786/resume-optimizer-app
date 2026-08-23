@@ -51,10 +51,16 @@ export interface Suggestion {
   suggestion: string;
 }
 
-/** The raw structured result we ask the LLM to return. */
+/**
+ * The structured result we ask the LLM to return.
+ *
+ * NOTE: we deliberately do NOT ask the model for a plain-text rendering of the
+ * resume — that would duplicate the whole document in the response and roughly
+ * double output tokens (which count against Groq's TPM limit). We derive it
+ * locally instead via resumeToPlainText().
+ */
 export interface LlmResult {
   optimizedResume: OptimizedResume;
-  optimizedResumePlainText: string;
   suggestions: Suggestion[];
   summaryOfChanges: string[];
 }
@@ -73,6 +79,8 @@ export interface AtsResult {
 
 /** Full payload returned by /api/optimize. */
 export interface OptimizeResponse extends LlmResult {
+  /** Derived server-side from optimizedResume (see resumeToPlainText). */
+  optimizedResumePlainText: string;
   atsBefore: AtsResult;
   atsAfter: AtsResult;
   /** JD keywords that were missing from the ORIGINAL resume (the gap we closed). */

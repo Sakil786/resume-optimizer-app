@@ -40,12 +40,10 @@ export async function POST(req: NextRequest) {
     // Ask the model to rewrite/tailor the resume.
     const llm = await optimizeWithGroq(resume, jd);
 
-    // Prefer the model's plain text; fall back to rendering the structured
-    // resume so scoring/export never break.
-    const optimizedText =
-      llm.optimizedResumePlainText.trim().length > 20
-        ? llm.optimizedResumePlainText
-        : resumeToPlainText(llm.optimizedResume);
+    // Render plain text locally from the structured resume. We no longer ask
+    // the model for this (it would double the output tokens and eat the TPM
+    // budget), so this is always derived.
+    const optimizedText = resumeToPlainText(llm.optimizedResume);
 
     const atsAfter = computeAtsScore(optimizedText, jd, keywords);
 
@@ -63,8 +61,15 @@ export async function POST(req: NextRequest) {
       err instanceof Error
         ? err.message
         : "Something went wrong while optimizing the resume.";
-    // 502 for upstream (Groq) failures, 500 otherwise — but keep it simple.
-    const status = /groq api error/i.test(message) ? 502 : 500;
+
+    // Surface rate-limit / size problems with their own status codes so the UI
+    // (and anyone reading logs) can tell them apart from real server faults.
+    let status = 500;
+    if (/tokens?\s*\/?\s*minute|rate limit|too large/i.test(message)) status = 429;
+    else if (/api key/i.test(message)) status = 401;
+    else if (/was not found/i.test(message)) status = 404;
+    else if (/groq api error/i.test(message)) status = 502;
+
     return NextResponse.json({ error: message }, { status });
   }
 }

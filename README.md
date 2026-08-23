@@ -69,10 +69,33 @@ Open http://localhost:3000.
 
 ### Environment variables
 
-| Variable        | Required | Default              | Description                          |
-| --------------- | -------- | -------------------- | ------------------------------------ |
-| `GROQ_API_KEY`  | ✅ yes   | —                    | Groq API key (https://console.groq.com/keys) |
-| `GROQ_MODEL`    | no       | `openai/gpt-oss-120b`| Groq model id used for optimization  |
+| Variable          | Required | Default               | Description                                    |
+| ----------------- | -------- | --------------------- | ---------------------------------------------- |
+| `GROQ_API_KEY`    | ✅ yes   | —                     | Groq API key (https://console.groq.com/keys)   |
+| `GROQ_MODEL`      | no       | `openai/gpt-oss-120b` | Groq model id used for optimization            |
+| `GROQ_TPM_BUDGET` | no       | `7200`                | Tokens-per-minute budget to size requests into |
+
+### About `GROQ_TPM_BUDGET` and rate limits
+
+Groq enforces a **tokens-per-minute (TPM)** limit that counts your prompt
+**plus** the `max_tokens` reserved for the reply. Free / `on_demand` tiers are
+commonly **8,000 TPM**, which is easy to exceed.
+
+The app handles this automatically: it estimates the prompt size, sizes the
+response reservation to fit within `GROQ_TPM_BUDGET`, strips job-description
+boilerplate (About us, benefits, EEO), and trims inputs if needed — retrying
+once with a smaller budget if Groq still says the request is too large.
+
+If you see a "too large" or "rate limit" message:
+
+- Shorten the job description (paste just the responsibilities and requirements).
+- Wait ~60 seconds — TPM resets each minute, so back-to-back runs can trip it.
+- Raise `GROQ_TPM_BUDGET` if your Groq plan has a higher limit, or upgrade at
+  https://console.groq.com/settings/billing.
+
+> Note: if you set `GROQ_MODEL` to a smaller model, its own TPM limit may be
+> lower than `gpt-oss-120b`'s. The error message from Groq always names the
+> model and limit actually in effect.
 
 > ⚠️ **Security:** `.env.local` is gitignored and never committed. The API key
 > is only ever used server-side (in `/api/optimize`) and never sent to the
